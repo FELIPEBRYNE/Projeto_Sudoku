@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku por Coloração de Grafos</title>
+<meta name="claude:search" content="Jogo de Sudoku 9x9 modelado como coloração de grafos. A pessoa escolhe de 17 a 81 pistas, gera um tabuleiro aleatório e resolve com backtracking DSATUR, vendo o tempo e as tentativas. Também mostra o grafo com 81 vértices e 810 arestas. Visual simples, claro e escuro.">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#bbb;--thick:#222;--clue:#111;--sol:#1a56db;--btn:#1a56db;--btnfg:#fff;--edge:#999;--card:#f4f4f6;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15161a;--fg:#eee;--muted:#aaa;--line:#444;--thick:#ddd;--clue:#fff;--sol:#6ea0ff;--btn:#4b7bec;--edge:#777;--card:#202228;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15161a;--fg:#eee;--muted:#aaa;--line:#444;--thick:#ddd;--clue:#fff;--sol:#6ea0ff;--btn:#4b7bec;--edge:#777;--card:#202228;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 12px;text-align:center}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-bottom:12px}
+input{width:64px;padding:8px;font-size:1rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+button{padding:10px 14px;font-size:1rem;border:0;border-radius:8px;background:var(--btn);color:var(--btnfg);cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);width:min(92vw,468px);aspect-ratio:1;border:3px solid var(--thick)}
+.c{display:flex;align-items:center;justify-content:center;font-size:clamp(16px,5.5vw,26px);border:1px solid var(--line)}
+.c.p{color:var(--clue);font-weight:700}.c.s{color:var(--sol)}
+.c:nth-child(3n){border-right:3px solid var(--thick)}.c:nth-child(9n){border-right:1px solid var(--line)}
+.c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:3px solid var(--thick)}
+#info{margin:12px 0 4px;text-align:center;min-height:2.6em}
+.leg{color:var(--muted);font-size:.85rem;text-align:center}
+#gbox{display:none;width:min(96vw,560px);margin-top:12px;background:var(--card);border-radius:10px;padding:6px;overflow-x:auto}
+svg{width:100%;height:auto;display:block}
+.gt{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:8px 4px 10px}
+.gt b{font-size:1.1rem}.gt span{font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>Sudoku por Coloração de Grafos</h1>
+<div class="ctl">
+  <label>Pistas (17–81): <input id="n" type="number" min="17" max="81" value="17"></label>
+  <button id="bg">Gerar</button><button id="bs">Resolver</button><button id="bv">Ver grafo</button>
+</div>
+<div id="grid"></div>
+<div id="info"></div>
+<div class="leg">Preto = pista · Azul = encontrado pelo algoritmo</div>
+<div id="gbox"></div>
+<script>
+const adj=[];
+for(let v=0;v<81;v++){adj[v]=[];const r=v/9|0,c=v%9;
+ for(let u=0;u<81;u++){if(u===v)continue;const r2=u/9|0,c2=u%9;
+  if(r===r2||c===c2||((r/3|0)===(r2/3|0)&&(c/3|0)===(c2/3|0)))adj[v].push(u);}}
+const PAL=["#e6194b","#f58231","#ffe119","#bfef45","#3cb44b","#42d4f4","#4363d8","#911eb4","#f032e6"];
+let pistas=Array(81).fill(0),sol=null;
+
+function colorir(ini,shuf){
+ const cor=ini.slice();let tent=0;
+ for(let v=0;v<81;v++)if(cor[v]&&adj[v].some(u=>cor[u]===cor[v]))return{cor:null,tent:0};
+ const disp=v=>{const us=new Set(adj[v].map(u=>cor[u]));const o=[];for(let k=1;k<=9;k++)if(!us.has(k))o.push(k);return o};
+ function rec(){
+  let b=-1,bo=null;
+  for(let v=0;v<81;v++)if(!cor[v]){const o=disp(v);if(bo===null||o.length<bo.length){b=v;bo=o;if(!o.length)return false}}
+  if(b<0)return true;
+  if(shuf)for(let i=bo.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[bo[i],bo[j]]=[bo[j],bo[i]]}
+  for(const k of bo){tent++;cor[b]=k;if(rec())return true;cor[b]=0}
+  return false}
+ return{cor:rec()?cor:null,tent};
+}
+const validar=c=>c.every((x,v)=>x&&adj[v].every(u=>c[u]!==x));
+
+function desenhar(){
+ const g=document.getElementById("grid");g.innerHTML="";
+ for(let v=0;v<81;v++){const d=document.createElement("div");d.className="c";
+  if(pistas[v]){d.classList.add("p");d.textContent=pistas[v]}
+  else if(sol){d.classList.add("s");d.textContent=sol[v]}
+  g.appendChild(d)}
+}
+function gerar(){
+ const n=parseInt(document.getElementById("n").value);
+ if(!(n>=17&&n<=81)){document.getElementById("info").textContent="Digite um número de pistas entre 17 e 81.";return}
+ const {cor}=colorir(Array(81).fill(0),true);
+ const idx=[...Array(81).keys()].sort(()=>Math.random()-.5).slice(0,n);
+ pistas=Array(81).fill(0);idx.forEach(v=>pistas[v]=cor[v]);sol=null;
+ document.getElementById("info").textContent="Tabuleiro gerado com "+n+" pistas.";
+ desenhar();if(document.getElementById("gbox").style.display==="block")grafo();
+}
+function resolver(){
+ const t0=performance.now();const {cor,tent}=colorir(pistas,false);const dt=performance.now()-t0;
+ const info=document.getElementById("info");
+ if(!cor){info.textContent="Sem solução para este tabuleiro.";return}
+ if(!validar(cor)){info.textContent="Erro: a coloração encontrada é inválida.";return}
+ sol=cor;info.textContent="Resolvido em "+dt.toFixed(2)+" ms · "+tent+" tentativas";
+ desenhar();if(document.getElementById("gbox").style.display==="block")grafo();
+}
+function grafo(){
+ const cs=sol||pistas;let s='<svg viewBox="0 0 540 540" xmlns="http://www.w3.org/2000/svg">';
+ const P=v=>[30+(v%9)*60,30+(v/9|0)*60];
+ for(let v=0;v<81;v++)for(const u of adj[v])if(u>v){const[a,b]=P(v),[c,d]=P(u);
+  s+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--edge)" stroke-opacity=".12" stroke-width=".6"/>`}
+ for(let v=0;v<81;v++){const[x,y]=P(v);
+  s+=`<circle cx="${x}" cy="${y}" r="19" fill="${cs[v]?PAL[cs[v]-1]:'#ddd'}" stroke="${pistas[v]?'#000':'#888'}" stroke-width="${pistas[v]?4:1}"/>`;
+  if(cs[v])s+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="${pistas[v]?700:400}" fill="#000">${cs[v]}</text>`}
+ document.getElementById("gbox").innerHTML='<div class="gt"><b>Grafo do Sudoku</b><span>Vértices = células · Arestas = mesma linha, coluna ou bloco</span><span>Cor = número · Borda preta grossa = pista</span></div>'+s+"</svg>";
+}
+document.getElementById("bg").onclick=gerar;
+document.getElementById("bs").onclick=resolver;
+document.getElementById("bv").onclick=()=>{const b=document.getElementById("gbox");
+ if(b.style.display==="block"){b.style.display="none"}else{b.style.display="block";grafo()}};
+gerar();
+</script>
+</body>
+</html>
